@@ -1,0 +1,7 @@
+{
+  "Music": {
+    "playlist_url": "https://www.youtube.com/playlist?list=EXAMPLE_PLAYLIST_ID",
+    "download_path": "~/Downloads",
+    "format": "mp3"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "EXAMPLE": {
+    "TestDownload": {
+      "links": {
+        "output_path": "~/Downloads/download_test",
+        "extract": false,
+        "extract_extensions": [],
+        "LinksConfigs": [
+          "settings/downloads/links/TestDownload.json"
+        ]
+      }
+    },
+    "Archives": {
+      "links": {
+        "output_path": "~/Downloads/Archives",
+        "extract": true,
+        "extract_extensions": [
+          ".zip",
+          ".7z"
+        ],
+        "LinksConfigs": []
+      }
+    }
+  },
+  "DESCRIPTION": {
+    "<GROUP>": "A grouped download job.",
+    "<GROUP>.links": "Download settings and link configuration files.",
+    "<GROUP>.links.output_path": "Directory where downloaded files are saved. Supports home-relative paths using ~.",
+    "<GROUP>.links.extract": "If true, extract downloaded archives.",
+    "<GROUP>.links.extract_extensions": "List of payload file extensions to retain from extracted archives. An empty list retains all payload files.",
+    "<GROUP>.links.LinksConfigs": "List of JSON files containing download URLs and check_files entries."
+  }
+}

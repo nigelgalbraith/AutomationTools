@@ -1,0 +1,15 @@
+{
+  "EXAMPLE": {
+    "Music": {
+      "playlist_url": "https://www.youtube.com/playlist?list=EXAMPLE_PLAYLIST_ID",
+      "download_path": "/home/user/Music/YouTube",
+      "format": "mp3"
+    }
+  },
+  "DESCRIPTION": {
+    "<GROUP>": "A named YouTube playlist download group.",
+    "<GROUP>.playlist_url": "Required string. YouTube playlist URL to download.",
+    "<GROUP>.download_path": "Required string. Directory where downloaded files are saved.",
+    "<GROUP>.format": "Required string. Output format. Supported audio formats: mp3, aac, flac, m4a, opus, vorbis, wav, alac. Supported video formats: mp4, mkv, webm."
+  }
+}

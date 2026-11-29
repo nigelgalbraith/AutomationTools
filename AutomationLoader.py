@@ -59,6 +59,8 @@ AVAILABLE_CONSTANTS = {
     "Ubuntu ISO Editor utility": ("constants.UbuntuISOEditorConstants", 1000),
     "Router Editor Utility": ("constants.RouterConstants", 1000),
     "File Consolidation utility": ("constants.FileConsolidationConstants", 1000),
+    "YouTube utility": ("constants.YouTubeConstants", 1000),
+    "Download utility": ("constants.DownloadConstants", 1000),
     "Functions utility": ("constants.FunctionConstants", 1000),
     "Test Constants utility": ("constants.TestConstants", 1000),
 }
@@ -401,7 +403,7 @@ class StateMachine:
         self.selected_groups = []
         action_spec = self.actions.get(self.current_action_key or "", {})
         if action_spec.get("skip_group_select", False) or len(self.cfg_groups) == 1:
-            self.selected_groups = list(self.cfg_groups.keys())
+            self.selected_groups = list(self.cfg_groups.keys())[:1]
             self.state = State.PIPELINE_PRE
         else:
             self.state = State.GROUP_SELECTION

@@ -5,7 +5,8 @@ system_utils.py
 
 import os
 import subprocess
-from typing import List, Set, Optional
+from pathlib import Path
+from typing import List, Set, Optional, Dict, Any
 
 
 # ---------------------------------------------------------------------
@@ -44,6 +45,30 @@ def check_account(expected_user="standard"):
 # ---------------------------------------------------------------------
 # COMMAND EXECUTION
 # ---------------------------------------------------------------------
+
+def run_script_dict(scripts: List[Dict[str, Any]]) -> bool:
+    """Run script dict entries: {'script': 'path', 'args': [...]} and return True if all succeed."""
+    script_runners = {
+        ".sh":   ["bash"],
+        ".bash": ["bash"],
+        ".py":   ["python3"],
+    }
+    for entry in scripts:
+        script = entry.get("script")
+        args   = entry.get("args", [])
+        if not script:
+            raise ValueError("Script entry missing 'script' key")
+        script_path = Path(script).expanduser()
+        if not script_path.exists():
+            raise FileNotFoundError(f"Script not found: {script_path}")
+        ext = script_path.suffix.lower()
+        if ext in script_runners:
+            cmd = script_runners[ext] + [str(script_path)] + list(args)
+        else:
+            cmd = [str(script_path)] + list(args)
+        subprocess.run(cmd, check=True)
+    return True
+
 
 def run_cmd(
     cmd: List[str],

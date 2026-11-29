@@ -38,6 +38,8 @@ The loader manages common execution tasks while tool-specific functionality rema
 - **Function Utility** — Provides function inspection and usage information.
 - **Router Configuration** — Decodes, extracts, edits and re-encodes router backups using JSON model specifications and configurable paths.
 - **File Consolidation** — Extracts archives, consolidates files, removes binary duplicates and organizes files by extension, year and month.
+- **YouTube Downloader** — Installs and updates yt-dlp, downloads YouTube playlists in configurable audio and video formats, and maintains a download archive to prevent repeated downloads.
+- **Downloads** — Downloads files from configured URL lists, supports optional archive extraction, identifies missing files and maintains download tracking information.
 
 The framework supports additional tools through its constants-module registration system.
 
@@ -162,6 +164,8 @@ Examples include:
 - `system_utils.py`
 - `web_download_utils.py`
 - `web_extract_utils.py`
+- `ytdlp_utils.py`
+- `download_utils.py`
 
 This separates implementation logic from configuration and execution management.
 
@@ -209,9 +213,9 @@ Example:
     "phase": "pre",
     "fn": validate_ubuntu_iso_plan,
     "args": [
-        lambda job, meta, ctx: meta["iso_keys"]["source_iso"],
-        lambda job, meta, ctx: meta["iso_keys"]["autoinstall_path"],
-        lambda job, meta, ctx: meta["iso_keys"]["output_iso"],
+        "meta.iso_keys.source_iso",
+        "meta.iso_keys.autoinstall_path",
+        "meta.iso_keys.output_iso",
     ],
     "result": "plan_valid",
 }
@@ -245,7 +249,9 @@ AutomationTools/
 │   ├── WebCrawlerConstants.py
 │   ├── UbuntuISOEditorConstants.py
 │   ├── RouterConstants.py
-│   └── FileConsolidationConstants.py
+│   ├── FileConsolidationConstants.py
+│   ├── YouTubeConstants.py
+│   └── DownloadConstants.py
 │
 ├── config/
 │   ├── FunctionsConfig.json
@@ -253,7 +259,9 @@ AutomationTools/
 │   ├── WebCrawler.json
 │   ├── UbuntuISOEditor.json
 │   ├── RouterConfig.json
-│   └── FileConsolidation.json
+│   ├── FileConsolidation.json
+│   ├── YouTube.json
+│   └── Download.json
 │
 ├── doc/
 │   ├── FunctionDoc.json
@@ -261,12 +269,16 @@ AutomationTools/
 │   ├── WebCrawlerDoc.json
 │   ├── UbuntuISOEditorDoc.json
 │   ├── RouterDoc.json
-│   └── FileConsolidationDoc.json
+│   ├── FileConsolidationDoc.json
+│   ├── YouTubeDoc.json
+│   ├── DownloadDoc.json
+│   └── DownloadReadMe.md
 │
 ├── modules/
 │   ├── browser_utils.py
 │   ├── display_utils.py
 │   ├── docker_utils.py
+│   ├── download_utils.py
 │   ├── function_utils.py
 │   ├── iso_utils.py
 │   ├── json_utils.py
@@ -277,7 +289,8 @@ AutomationTools/
 │   ├── state_machine_utils.py
 │   ├── system_utils.py
 │   ├── web_download_utils.py
-│   └── web_extract_utils.py
+│   ├── web_extract_utils.py
+│   └── ytdlp_utils.py
 │
 ├── textCreator/
 │   ├── promptTemplates/
@@ -295,6 +308,12 @@ AutomationTools/
 │       └── ubuntu2604AutoInstall/
 │           ├── ubuntu-26.04.1-desktop-amd64-gnome.yaml
 │           └── ubuntu-26.04.1-desktop-amd64-kde.yaml
+|
+├── settings/
+│   └── downloads/
+│       ├── links_to_json.py
+│       ├── input_links.txt
+│       └── links/
 │
 └── docker/
     ├── ollama/
@@ -398,6 +417,18 @@ File Consolidation:
 
 ```bash
 python3 AutomationLoader.py --constants constants.FileConsolidationConstants
+```
+
+YouTube Downloader:
+
+```bash
+python3 AutomationLoader.py --constants constants.YouTubeConstants
+```
+
+Downloads:
+
+```bash
+python3 AutomationLoader.py --constants constants.DownloadConstants
 ```
 
 ### Plan-Only Mode
@@ -1336,6 +1367,508 @@ python3 AutomationLoader.py --constants constants.FileConsolidationConstants
 - ZIP extraction may not preserve original modification timestamps.
 - Execution failures are recorded by the loader.
 - Important files should be backed up before processing.
+
+---
+
+## YouTube Downloader
+
+The YouTube Downloader automates the downloading of YouTube playlists
+in configurable audio and video formats using yt-dlp.
+
+### Features
+
+- Install and update yt-dlp to the latest official stable release
+- Open YouTube in Firefox for account authentication
+- Extract authentication cookies from Firefox
+- Download configured YouTube playlists
+- Support multiple audio and video formats
+- Convert downloaded audio using FFmpeg
+- Automatically create download directories
+- Maintain a persistent download archive
+- Prevent previously downloaded videos from being downloaded again
+- Support multiple independent configuration groups
+
+### Configuration
+
+```text
+config/YouTube.json
+```
+
+Constants:
+
+```text
+constants/YouTubeConstants.py
+```
+
+Documentation:
+
+```text
+doc/YouTubeDoc.json
+```
+
+Utility module:
+
+```text
+modules/ytdlp_utils.py
+```
+
+Supporting module:
+
+```text
+modules/browser_utils.py
+```
+
+### Dependencies
+
+The YouTube Downloader declares:
+
+- `firefox-esr`
+- `ffmpeg`
+- `wget`
+
+Additional requirements include:
+
+- `yt-dlp`
+- `deno` or another supported JavaScript runtime
+
+The loader checks and installs declared APT dependencies.
+
+yt-dlp is installed and updated independently using the
+Install / Update yt-dlp action.
+
+Deno must be installed separately when required.
+
+### Available Actions
+
+- Install / Update yt-dlp
+- Open YouTube / Login
+- Download playlist
+- Show config help
+- Cancel
+
+### Configuration Groups
+
+Each configuration group defines a YouTube playlist, download
+directory and output format.
+
+Example:
+
+```json
+{
+  "Music": {
+    "playlist_url": "https://www.youtube.com/playlist?list=EXAMPLE_PLAYLIST_ID",
+    "download_path": "~/Downloads",
+    "format": "mp3"
+  }
+}
+```
+
+### Configuration Keys
+
+| Key | Description |
+|---|---|
+| `playlist_url` | YouTube playlist URL |
+| `download_path` | Destination directory for downloaded files |
+| `format` | Required audio or video output format |
+
+Paths may use `~` for the user's home directory.
+
+Additional playlist groups can be added without modifying the
+constants or utility module.
+
+### Supported Formats
+
+Audio formats:
+
+- MP3
+- AAC
+- FLAC
+- M4A
+- OPUS
+- VORBIS
+- WAV
+- ALAC
+
+Video formats:
+
+- MP4
+- MKV
+- WEBM
+
+Audio downloads are extracted and converted to the configured format
+using FFmpeg.
+
+Video downloads use the configured merge output format.
+
+### yt-dlp Installation and Updates
+
+The Install / Update yt-dlp action downloads the latest official
+stable release from GitHub.
+
+The executable is installed at:
+
+```text
+/usr/local/bin/yt-dlp
+```
+
+The installation process:
+
+1. Create a temporary download directory.
+2. Download the latest yt-dlp executable.
+3. Install the executable with the required permissions.
+4. Display the installed version.
+5. Remove the temporary download directory.
+
+The same action installs yt-dlp when it is missing or replaces
+an existing installation.
+
+Installation requires sudo permissions.
+
+A failed download does not overwrite the existing executable.
+
+### Browser Authentication
+
+The Open YouTube / Login action opens YouTube in Firefox.
+
+The user can log into their YouTube account before starting
+a playlist download.
+
+yt-dlp extracts authentication cookies directly from Firefox
+when the download action is executed.
+
+### Download Archive
+
+Each download directory contains a hidden download archive:
+
+```text
+.download_archive.txt
+```
+
+For example:
+
+```text
+~/Downloads/.download_archive.txt
+```
+
+The archive records successfully downloaded YouTube video IDs.
+
+Subsequent downloads skip videos already recorded in the archive.
+
+Moving or deleting downloaded media files does not remove their
+entries from the archive.
+
+Each download directory maintains its own download archive.
+Configuration groups sharing the same download directory also
+share the same archive.
+
+Deleting the archive removes the recorded download history.
+
+### Workflow
+
+1. Install or update yt-dlp when required.
+2. Open YouTube and log into the required account.
+3. Select Download playlist.
+4. Select the configured playlist group.
+5. Review the execution plan.
+6. Confirm execution.
+7. Extract Firefox authentication cookies.
+8. Check the download archive.
+9. Download and process previously unrecorded playlist items.
+10. Record successfully downloaded videos in the download archive.
+
+### Running the YouTube Downloader
+
+Start AutomationLoader:
+
+```bash
+python3 AutomationLoader.py
+```
+
+Alternatively, launch the utility directly:
+
+```bash
+python3 AutomationLoader.py --constants constants.YouTubeConstants
+```
+
+### Important Notes
+
+- yt-dlp should be kept up to date because YouTube frequently changes its implementation.
+- Installation and updates require sudo permissions.
+- A supported JavaScript runtime may be required for YouTube downloads.
+- Firefox authentication cookies are used during downloads.
+- Download directories are created automatically.
+- The download archive is hidden by default.
+- Preserve the download archive to prevent repeated downloads.
+- Only download content you have permission to download.
+
+---
+
+## Downloads
+
+The Downloads utility automates the downloading of files from
+configured URL lists, with optional archive extraction and
+missing-file detection.
+
+### Features
+
+- Download files using wget
+- Resume interrupted downloads
+- Identify missing files before downloading
+- Display missing download summaries
+- Support multiple independent configuration groups
+- Generate links JSON files from text-based URL lists
+- Extract ZIP and 7z archives
+- Filter extracted files by configurable extensions
+- Prevent existing extracted files from being overwritten
+- Maintain download tracking information
+- Automatically back up updated links JSON files
+- Display download tracking updates and extraction errors
+
+### Configuration
+
+```text
+config/Download.json
+```
+
+Constants:
+
+```text
+constants/DownloadConstants.py
+```
+
+Documentation:
+
+```text
+doc/DownloadDoc.json
+doc/DownloadReadMe.md
+```
+
+Utility module:
+
+```text
+modules/download_utils.py
+```
+
+Supporting files and directories:
+
+```text
+settings/downloads/
+├── links_to_json.py
+├── input_links.txt
+└── links/
+```
+
+### Dependencies
+
+The Downloads utility declares:
+
+- `wget`
+- `unzip`
+- `p7zip-full`
+
+The loader checks and installs declared APT dependencies.
+
+### Available Actions
+
+- View Missing Files
+- Download Missing Files
+- Generate Links JSON
+- Show Downloads README
+- Show config help
+- Cancel
+
+### Configuration Groups
+
+Each configuration group defines its download destination,
+archive extraction settings and associated links JSON files.
+
+Example:
+
+```json
+{
+  "Wallpapers": {
+    "links": {
+      "output_path": "~/Downloads/wallpapers",
+      "extract": true,
+      "extract_extensions": [".png", ".jpg", ".jpeg", ".webp"],
+      "LinksConfigs": [
+        "settings/downloads/links/Wallpaper_links.json"
+      ]
+    }
+  }
+}
+```
+
+Additional download groups can be added without modifying
+the constants or utility module.
+
+### Configuration Keys
+
+| Key | Description |
+|---|---|
+| `output_path` | Destination directory for downloaded and extracted files |
+| `extract` | Enable or disable archive extraction |
+| `extract_extensions` | File extensions to retain after archive extraction |
+| `LinksConfigs` | List of links JSON configuration files |
+
+Paths may use `~` for the user's home directory.
+
+An empty `extract_extensions` list allows all extracted files
+to be copied.
+
+### Links Configuration Files
+
+Each links JSON file contains a list of download entries.
+
+Example:
+
+```json
+[
+  {
+    "url": "https://example.com/wallpapers.zip",
+    "check_files": []
+  }
+]
+```
+
+Each entry defines a direct download URL and a list of files
+used to determine whether another download is required.
+
+Individual entries can override the configuration group's
+`extract` and `extract_extensions` settings.
+
+Separate links JSON files should be used for independent
+download groups that require different payload files or
+destination directories.
+
+### Generating Links JSON
+
+Download URLs can be collected manually or using browser
+extensions such as Link Gopher for Firefox.
+
+Place the required direct download URLs in:
+
+```text
+settings/downloads/input_links.txt
+```
+
+Select Generate Links JSON from the Downloads menu.
+
+Configure the generated JSON file under `LinksConfigs`
+in the required configuration group.
+
+Remove unwanted links, duplicate URLs and archive browsing
+URLs before generating the configuration.
+
+See `doc/DownloadReadMe.md` for additional usage instructions.
+
+### Missing File Detection
+
+The utility checks the `check_files` list for each download entry.
+
+- Empty `check_files` lists require a download.
+- Entries with all configured files present are skipped.
+- Entries with one or more missing files require a download.
+
+File detection is based on filenames rather than binary contents.
+
+The missing files display is limited to 20 download entries
+by default, with the total missing and skipped counts displayed.
+
+The display limit is controlled by:
+
+```python
+MAX_MISSING_DL_DISPLAY = 20
+```
+
+The display limit does not restrict the number of downloads
+performed.
+
+### Archive Extraction
+
+Supported archive formats:
+
+- ZIP
+- 7z
+
+When extraction is enabled, the utility:
+
+1. Downloads the archive.
+2. Prepares a temporary extraction directory.
+3. Extracts the outer archive.
+4. Copies files matching the configured extensions.
+5. Updates the links JSON tracking information.
+6. Removes the temporary extraction directory after successful processing.
+
+Extracted payload files are copied into a flat destination
+directory.
+
+Existing destination files are not overwritten during payload
+copying.
+
+Original downloaded archives are retained.
+
+Nested archives are not extracted recursively. Use the File
+Consolidation utility for further archive extraction and file
+organization.
+
+When extraction is disabled, the downloaded file is retained
+without extraction.
+
+### Download Tracking
+
+The `check_files` list is automatically updated following
+successful download or payload processing.
+
+Existing links JSON files are backed up using the `.bak`
+extension when tracking information is updated.
+
+Successful tracking updates and write errors are displayed
+during execution.
+
+Preserve the links JSON files to retain download tracking
+information.
+
+Moving or deleting tracked files from the configured destination
+directory may cause them to be downloaded again.
+
+### Workflow
+
+1. Collect the required direct download URLs.
+2. Generate or prepare the links JSON files.
+3. Configure the required download group.
+4. Select View Missing Files to inspect pending downloads.
+5. Select Download Missing Files.
+6. Select the required configuration group or All.
+7. Review the execution plan and confirm execution.
+8. Download and process missing files sequentially.
+9. Update download tracking information.
+
+### Running the Downloads Utility
+
+Start AutomationLoader:
+
+```bash
+python3 AutomationLoader.py
+```
+
+Alternatively, launch the utility directly:
+
+```bash
+python3 AutomationLoader.py --constants constants.DownloadConstants
+```
+
+### Important Notes
+
+- Download URLs must point directly to downloadable files.
+- Archive browsing URLs may return HTML rather than archives.
+- Original downloaded archives are retained.
+- Archive extraction is limited to a single level.
+- Use File Consolidation for nested archive processing.
+- Existing extracted files are checked by filename.
+- Download tracking depends on the configured destination directory.
+- Preserve links JSON files and their tracking information.
+- Only download files that you have permission to download.
 
 ---
 

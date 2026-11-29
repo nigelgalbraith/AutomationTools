@@ -1,14 +1,48 @@
 from __future__ import annotations
-
 import subprocess
 import sys
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional
 from urllib.parse import quote, urlsplit
 from modules.system_utils import expand_path
 
+# ---------------------------------------------------------------------
+# STATE
+# ---------------------------------------------------------------------
+
+_BROWSER_PROCESSES: Dict[str, subprocess.Popen] = {}
+
+# ---------------------------------------------------------------------
+# BROWSER CONTROL
+# ---------------------------------------------------------------------
+
+
+def open_browser(browser: str, url: str) -> bool:
+    """Open a URL in a browser and track the launched process."""
+    if not browser or not url:
+        print("[ERROR] Browser and URL are required.")
+        return False
+    try:
+        process = subprocess.Popen(
+            [browser, url],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        _BROWSER_PROCESSES[browser] = process
+        print(f"[OK] Opened {browser}: {url}")
+        return True
+    except FileNotFoundError:
+        print(f"[ERROR] Browser not found: {browser}")
+        return False
+    except Exception as e:
+        print(f"[ERROR] Failed to open browser: {e}")
+        return False
+
+# ---------------------------------------------------------------------     
+# HTML VIEWER CONTROL
+# ---------------------------------------------------------------------
 
 def open_html_with_json(
     viewer_path: str,

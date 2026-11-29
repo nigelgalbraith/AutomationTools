@@ -1,0 +1,12 @@
+{
+  "Wallpapers": {
+    "links": {
+      "output_path": "~/Downloads/wallpapers",
+      "extract": true,
+      "extract_extensions": [".png", ".jpg", ".jpeg", ".webp"],
+      "LinksConfigs": [
+        "settings/downloads/links/links.json"
+      ]
+    }
+  }
+}
