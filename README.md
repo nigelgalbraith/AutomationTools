@@ -187,13 +187,13 @@ Example:
 
 ```python
 PIPELINE_STATES = {
-    "CREATE_UBUNTU_ISO": {
+    "DOWNLOAD_MISSING": {
         "pipeline": [
-            *VALIDATE_ISO_PRE,
-            *CREATE_ISO_EXEC,
+            *FILTER_DOWNLOADS_EXEC,
+            *VIEW_MISSING_FILES_EXEC,
+            *DOWNLOAD_MISSING_FILES_EXEC,
         ],
-        "label": "CREATE_UBUNTU_ISO_COMPLETE",
-        "success_key": "iso_success",
+        "label": "DOWNLOAD_MISSING_FILES_COMPLETE",
     },
 }
 ```
@@ -203,35 +203,135 @@ Individual pipeline steps specify:
 - `phase` — Execution phase
 - `fn` — Function to execute
 - `args` — Function arguments
-- `result` — Context key for the result
+- `result` — Context key for the returned value
 - `when` — Optional execution condition
 
 Example:
 
 ```python
-{
-    "phase": "pre",
-    "fn": validate_ubuntu_iso_plan,
-    "args": [
-        "meta.iso_keys.source_iso",
-        "meta.iso_keys.autoinstall_path",
-        "meta.iso_keys.output_iso",
-    ],
-    "result": "plan_valid",
-}
+FILTER_DOWNLOADS_EXEC = [
+    {
+        "phase": "exec",
+        "fn": filter_downloads,
+        "args": [
+            "meta",
+        ],
+        "result": "filtered",
+    },
+]
 ```
 
-Supported pipeline phases include:
+Subsequent steps can use results stored in the execution context.
+
+Example:
+
+```python
+VIEW_MISSING_FILES_EXEC = [
+    {
+        "phase": "exec",
+        "fn": view_missing_files,
+        "args": [
+            "filtered",
+        ],
+        "when": "filtered",
+        "result": "view_missing_files_result",
+    },
+]
+```
+
+### Pipeline Phases
+
+Supported pipeline phases are:
 
 - `pre` — Preparation and validation
 - `exec` — Main action execution
-- `post` — Post-execution processing
 
-The loader executes configured pipeline steps in order and stores their results in the execution context.
+Each configuration group maintains its own execution context,
+which is shared between the PRE and EXEC phases.
 
-PRE stops at the first exception. The loader records the failing step and error, reports missing files clearly, and returns to the menu when PRE fails instead of proceeding to execution. Exceptions from conditions and argument resolution are handled as step failures too. A truthy `success_key` cannot override recorded errors: success requires no recorded errors and, when present, a truthy success result. EXEC records exceptions and continues with later eligible steps; it does not apply PRE's stop-on-exception behaviour.
+The loader executes eligible pipeline steps in their configured order.
 
-AutomationTools retains its callback convention: a `None` return stored under a result key becomes `True`; TestingTools stores the returned value directly. Both loaders prevent PRE failures from reaching execution.
+### Argument Resolution
+
+Pipeline arguments can reference configuration values,
+execution context values or literal values.
+
+Supported argument references include:
+
+- `job` — Selected configuration group name
+- `meta` — Selected configuration group data
+- `ctx` — Current execution context
+- `meta.section.key` — Nested configuration value
+- `ctx.result_key` — Nested execution context value
+- Previously stored result keys
+
+Arguments are resolved before the function is executed.
+
+### Execution Conditions
+
+The optional `when` field determines whether a step is executed.
+
+Conditions can reference configuration values or previously
+stored execution results.
+
+Steps with unmet conditions are skipped.
+
+### Result Handling
+
+Function return values are stored unchanged under their
+configured result keys.
+
+This includes:
+
+- Boolean values
+- Dictionaries
+- Lists
+- Strings
+- Numbers
+- None
+
+Return-value truthiness does not determine pipeline success.
+
+Returned values can be used as arguments or execution
+conditions in subsequent steps.
+
+### Error Handling
+
+Both PRE and EXEC continue processing eligible steps
+after an exception.
+
+The execution context records step information under the
+reserved `steps` key.
+
+Step information includes:
+
+- Function name
+- Execution phase
+- Execution status
+- Result key
+- Error information when applicable
+
+Supported step statuses include:
+
+- pending
+- running
+- success
+- skipped
+- failed
+
+Exceptions from function execution, argument resolution
+and condition evaluation are recorded as step failures.
+
+Previously reported exceptions are not printed again.
+
+If any PRE step fails, the loader returns to the action
+menu without proceeding to confirmation or execution.
+
+EXEC continues processing remaining eligible steps,
+allowing independent operations and cleanup to complete.
+
+Pipeline success is determined by the absence of
+recorded step failures.
 
 ---
 
@@ -308,7 +408,7 @@ AutomationTools/
 │       └── ubuntu2604AutoInstall/
 │           ├── ubuntu-26.04.1-desktop-amd64-gnome.yaml
 │           └── ubuntu-26.04.1-desktop-amd64-kde.yaml
-|
+│
 ├── settings/
 │   └── downloads/
 │       ├── links_to_json.py
