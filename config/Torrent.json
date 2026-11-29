@@ -1,0 +1,64 @@
+{
+    "Items": {
+        "WantedList": "~/Documents/AutomationToolsData/torrents/ItemsWanted.txt",
+        "LibraryDir": "~/Media",
+        "ExistingList": "~/Documents/AutomationToolsData/torrents/ItemsExisting.txt",
+        "MissingList": "~/Documents/AutomationToolsData/torrents/ItemsMissing.txt",
+        "FileExtensions": [
+            ".mkv",
+            ".mp4",
+            ".avi",
+            ".m4v",
+            ".mov",
+            ".wmv",
+            ".mpg",
+            ".mpeg",
+            ".ts"
+        ],
+        "MaxDisplayLines": 20,
+        "ProwlarrUrl": "http://localhost:9696",
+        "ProwlarrConfigFile": "/var/lib/prowlarr/config.xml",
+        "ProwlarrTimeout": 30,
+        "MinimumSeeders": 5,
+        "MinimumSizeMB": 200,
+        "MaximumSizeMB": 15000,
+        "AllowedQualities": [
+            "1080p",
+            "720p"
+        ],
+        "KTorrentGroup": "Items",
+        "DownloadDir": "~/Downloads/Items",
+        "MoveDir": "~/Media/Items"
+    },
+    "OtherItems": {
+        "WantedList": "~/Documents/AutomationToolsData/torrents/OtherItemsWanted.txt",
+        "LibraryDir": "~/Media",
+        "ExistingList": "~/Documents/AutomationToolsData/torrents/OtherItemsExisting.txt",
+        "MissingList": "~/Documents/AutomationToolsData/torrents/OtherItemsMissing.txt",
+        "FileExtensions": [
+            ".mkv",
+            ".mp4",
+            ".avi",
+            ".m4v",
+            ".mov",
+            ".wmv",
+            ".mpg",
+            ".mpeg",
+            ".ts"
+        ],
+        "MaxDisplayLines": 20,
+        "ProwlarrUrl": "http://localhost:9696",
+        "ProwlarrConfigFile": "/var/lib/prowlarr/config.xml",
+        "ProwlarrTimeout": 30,
+        "MinimumSeeders": 5,
+        "MinimumSizeMB": 200,
+        "MaximumSizeMB": 50000,
+        "AllowedQualities": [
+            "1080p",
+            "720p"
+        ],
+        "KTorrentGroup": "OtherItems",
+        "DownloadDir": "~/Downloads/OtherItems",
+        "MoveDir": "~/Media/OtherItems"
+    }
+}

@@ -445,3 +445,25 @@ def display_readme(readme_path: str) -> bool:
     except OSError as exc:
         print(f"Failed to display README: {exc}")
         return False
+
+
+def display_text_list(
+    title: str,
+    lines: list[str],
+    max_lines: int,
+) -> bool:
+    """Display a limited number of lines from a text list."""
+    rows = [
+        {"Title": line}
+        for line in lines[:max_lines]
+    ]
+    print_dict_table(
+        rows,
+        ["Title"],
+        title,
+    )
+    if len(lines) > max_lines:
+        print(f"Showing {max_lines} of {len(lines)} entries.")
+    else:
+        print(f"Total entries: {len(lines)}")
+    return True

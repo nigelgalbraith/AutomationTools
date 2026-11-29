@@ -61,6 +61,7 @@ AVAILABLE_CONSTANTS = {
     "File Consolidation utility": ("constants.FileConsolidationConstants", 1000),
     "YouTube utility": ("constants.YouTubeConstants", 1000),
     "Download utility": ("constants.DownloadConstants", 1000),
+    "Torrent utility": ("constants.TorrentConstants", 1000),
     "Functions utility": ("constants.FunctionConstants", 1000),
     "Test Constants utility": ("constants.TestConstants", 1000),
 }

@@ -40,6 +40,7 @@ The loader manages common execution tasks while tool-specific functionality rema
 - **File Consolidation** — Extracts archives, consolidates files, removes binary duplicates and organizes files by extension, year and month.
 - **YouTube Downloader** — Installs and updates yt-dlp, downloads YouTube playlists in configurable audio and video formats, and maintains a download archive to prevent repeated downloads.
 - **Downloads** — Downloads files from configured URL lists, supports optional archive extraction, identifies missing files and maintains download tracking information.
+- **Torrent Downloader** — Identifies missing library items, searches and filters torrent results using Prowlarr, removes duplicate torrents and submits selected results to KTorrent.
 
 The framework supports additional tools through its constants-module registration system.
 
@@ -166,6 +167,9 @@ Examples include:
 - `web_extract_utils.py`
 - `ytdlp_utils.py`
 - `download_utils.py`
+- `torrent_utils.py`
+- `prowlarr_client_utils.py`
+- `ktorrent_client_utils.py`
 
 This separates implementation logic from configuration and execution management.
 
@@ -351,7 +355,8 @@ AutomationTools/
 │   ├── RouterConstants.py
 │   ├── FileConsolidationConstants.py
 │   ├── YouTubeConstants.py
-│   └── DownloadConstants.py
+│   ├── DownloadConstants.py
+│   └── TorrentConstants.py
 │
 ├── config/
 │   ├── FunctionsConfig.json
@@ -361,7 +366,8 @@ AutomationTools/
 │   ├── RouterConfig.json
 │   ├── FileConsolidation.json
 │   ├── YouTube.json
-│   └── Download.json
+│   ├── Download.json
+│   └── Torrent.json
 │
 ├── doc/
 │   ├── FunctionDoc.json
@@ -372,7 +378,8 @@ AutomationTools/
 │   ├── FileConsolidationDoc.json
 │   ├── YouTubeDoc.json
 │   ├── DownloadDoc.json
-│   └── DownloadReadMe.md
+│   ├── DownloadReadMe.md
+│   └── TorrentDoc.json
 │
 ├── modules/
 │   ├── browser_utils.py
@@ -390,7 +397,10 @@ AutomationTools/
 │   ├── system_utils.py
 │   ├── web_download_utils.py
 │   ├── web_extract_utils.py
-│   └── ytdlp_utils.py
+│   ├── ytdlp_utils.py
+│   ├── torrent_utils.py
+│   ├── prowlarr_client_utils.py
+│   └── ktorrent_client_utils.py
 │
 ├── textCreator/
 │   ├── promptTemplates/
@@ -529,6 +539,12 @@ Downloads:
 
 ```bash
 python3 AutomationLoader.py --constants constants.DownloadConstants
+```
+
+Torrent Downloader:
+
+```bash
+python3 AutomationLoader.py --constants constants.TorrentConstants
 ```
 
 ### Plan-Only Mode
@@ -1969,6 +1985,217 @@ python3 AutomationLoader.py --constants constants.DownloadConstants
 - Download tracking depends on the configured destination directory.
 - Preserve links JSON files and their tracking information.
 - Only download files that you have permission to download.
+
+---
+
+## Torrent Downloader
+
+The Torrent Downloader provides configuration-driven BitTorrent
+automation using Prowlarr and KTorrent.
+
+### Features
+
+- Maintain manually configured wanted lists
+- Recursively scan existing library directories
+- Generate existing and missing item lists
+- Search configured Prowlarr indexers
+- Filter results by seeders, size and quality
+- Select torrent results
+- Detect and remove duplicate torrent submissions
+- Support magnet links and torrent files
+- Handle HTTP-to-magnet redirects
+- Automatically create KTorrent groups
+- Configure download and completion directories
+- Communicate with KTorrent through D-Bus
+- Support multiple independent configuration groups
+- Execute individual processing stages
+- Run the complete workflow
+
+### Configuration
+
+```text
+config/Torrent.json
+```
+
+Constants:
+
+```text
+constants/TorrentConstants.py
+```
+
+Documentation:
+
+```text
+doc/TorrentDoc.json
+```
+
+Utility modules:
+
+```text
+modules/torrent_utils.py
+modules/prowlarr_client_utils.py
+modules/ktorrent_client_utils.py
+```
+
+### Dependencies
+
+The Torrent Downloader declares:
+
+- `ktorrent`
+
+The loader checks and installs declared APT dependencies.
+
+Additional requirements include:
+
+- Prowlarr
+- systemd
+- User D-Bus session
+- busctl
+
+Prowlarr installation and uninstallation are managed through
+dedicated actions.
+
+KTorrent must be running in the current user's desktop session
+before torrent submission.
+
+### Available Actions
+
+- Install Prowlarr
+- Uninstall Prowlarr
+- Read wanted list
+- Generate existing list
+- Find missing files
+- Check Prowlarr
+- Search torrents
+- Filter torrents
+- Select torrents
+- Check KTorrent
+- Ensure KTorrent group
+- Prepare download directories
+- Configure KTorrent directories
+- Remove duplicate torrents
+- Submit torrents
+- Run all
+- Show config help
+- Cancel
+
+### Configuration Groups
+
+Each configuration group defines its own wanted list, library
+directory, search filters, KTorrent group and download directories.
+
+Additional configuration groups can be added without modifying
+the constants or utility modules.
+
+### Configuration Keys
+
+| Key | Description |
+|---|---|
+| `WantedList` | Manually maintained wanted items text file |
+| `LibraryDir` | Existing library directory |
+| `ExistingList` | Generated existing items text file |
+| `MissingList` | Generated missing items text file |
+| `FileExtensions` | File extensions included during library scanning |
+| `MaxDisplayLines` | Maximum number of displayed entries |
+| `ProwlarrUrl` | Prowlarr server URL |
+| `ProwlarrConfigFile` | Prowlarr XML configuration file |
+| `ProwlarrTimeout` | Prowlarr API request timeout in seconds |
+| `MinimumSeeders` | Minimum required seeders |
+| `MinimumSizeMB` | Minimum torrent size in MiB |
+| `MaximumSizeMB` | Maximum torrent size in MiB |
+| `AllowedQualities` | Permitted quality identifiers |
+| `KTorrentGroup` | Destination KTorrent group |
+| `DownloadDir` | Active download directory |
+| `MoveDir` | Completed download directory |
+
+Paths may use `~` for the user's home directory.
+
+### Wanted, Existing and Missing Lists
+
+The wanted list is maintained manually and contains one item
+per line.
+
+The existing list is generated by recursively scanning the
+configured library directory for supported file extensions.
+
+The missing list is generated by comparing the wanted list
+against the existing list.
+
+The existing and missing lists are regenerated when their
+corresponding actions are executed.
+
+### Prowlarr Integration
+
+Prowlarr provides the torrent indexer search functionality.
+
+The API key is retrieved directly from the configured Prowlarr
+XML configuration file.
+
+API keys are not stored in the Torrent JSON configuration.
+
+### KTorrent Integration
+
+KTorrent communication uses the current user's D-Bus session.
+
+The utility supports magnet links and torrent files, including
+HTTP responses that redirect to magnet links.
+
+Torrent info hashes are used to identify existing torrents
+and prevent duplicate submissions.
+
+KTorrent manages downloading and moving completed files.
+
+### Workflow
+
+1. Read the wanted list.
+2. Scan the existing library.
+3. Generate the missing items list.
+4. Check Prowlarr connectivity.
+5. Search for missing items.
+6. Filter torrent results.
+7. Select torrent results.
+8. Check KTorrent connectivity.
+9. Remove duplicate torrent results.
+10. Ensure the configured KTorrent group exists.
+11. Prepare download and completion directories.
+12. Apply KTorrent directory settings.
+13. Submit torrent results to KTorrent.
+
+Individual actions can be executed independently.
+
+Run all executes the complete workflow in pipeline order.
+
+Prowlarr installation and uninstallation are separate actions
+and are not included in Run all.
+
+### Running the Torrent Downloader
+
+Start AutomationLoader:
+
+```bash
+python3 AutomationLoader.py
+```
+
+Alternatively, launch the utility directly:
+
+```bash
+python3 AutomationLoader.py --constants constants.TorrentConstants
+```
+
+### Important Notes
+
+- Prowlarr must be running and configured with suitable indexers.
+- KTorrent must be running in the current user's desktop session.
+- The Prowlarr configuration file must be readable.
+- Wanted lists are maintained manually.
+- Existing and missing lists are regenerated automatically.
+- Download and completion directories are created automatically.
+- KTorrent directory settings are application-wide.
+- Magnet metadata retrieval is asynchronous.
+- Successful torrent submission does not guarantee download completion.
+- API keys and private configuration data should not be committed
+  to public repositories.
+- Only download and distribute content you are authorised to use.
 
 ---
 

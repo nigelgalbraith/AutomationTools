@@ -109,3 +109,79 @@ def run_cmd(
     except Exception as e:
         print(f"[ERROR] Unexpected failure: {e}")
         return None
+
+# ---------------------------------------------------------------------
+# FILE UTILITIES
+# ---------------------------------------------------------------------
+
+def read_text_file(file_path: str) -> list[str]:
+    """Read non-empty, non-comment lines from a text file."""
+    path = Path(expand_path(file_path))
+    with path.open("r", encoding="utf-8") as f:
+        return [
+            line.strip()
+            for line in f
+            if line.strip() and not line.strip().startswith("#")
+        ]
+
+
+def write_text_file(file_path: str, lines: list[str]) -> bool:
+    """Write a list of strings to a text file."""
+    path = Path(expand_path(file_path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        for line in lines:
+            f.write(f"{line}\n")
+    return True
+
+
+def scan_files(
+    directory: str,
+    extensions: list[str],
+) -> list[str]:
+    """Return a sorted list of filenames without extensions."""
+    path = Path(expand_path(directory))
+
+    if not path.is_dir():
+        raise FileNotFoundError(
+            f"Directory not found: {path}"
+        )
+    extensions = {ext.lower() for ext in extensions}
+    filenames = {
+        file.stem
+        for file in path.rglob("*")
+        if file.is_file()
+        and file.suffix.lower() in extensions
+    }
+    return sorted(filenames, key=str.casefold)
+
+
+def find_missing_items(
+    wanted: list[str],
+    existing: list[str],
+) -> list[str]:
+    """Return wanted items that do not exist in the existing list."""
+    existing_items = {item.casefold() for item in existing}
+    return [
+        item
+        for item in wanted
+        if item.casefold() not in existing_items
+    ]
+
+# ---------------------------------------------------------------------
+# ENSURE DIRECTORY
+# ---------------------------------------------------------------------
+
+def ensure_directory(directory: str) -> str:
+    """Ensure a directory exists and is writable."""
+    path = Path(expand_path(directory))
+    print(f"[INFO] Checking directory: {path}")
+    if not path.exists():
+        print(f"[INFO] Creating directory: {path}")
+        path.mkdir(parents=True, exist_ok=True)
+    if not path.is_dir():
+        raise RuntimeError(f"Path is not a directory: {path}")
+    if not os.access(path, os.W_OK | os.X_OK):
+        raise RuntimeError(f"Directory is not writable: {path}")
+    print(f"[OK] Directory available: {path}")
+    return str(path)
