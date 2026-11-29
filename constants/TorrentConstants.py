@@ -7,6 +7,7 @@ from typing import Dict, Any
 from modules.display_utils import (
     display_config_doc,
     display_text_list,
+    display_readme,
 )
 
 from modules.system_utils import (
@@ -47,6 +48,7 @@ from modules.ktorrent_client_utils import (
 CONFIG_PATH = "config/Torrent.json"
 TOOL_TYPE = "Torrents"
 CONFIG_DOC = "doc/TorrentDoc.json"
+README_PATH = "doc/ProwlarrReadMe.md"
 
 PROWLARR_INSTALL_SCRIPT = "settings/torrents/install_prowlarr.py"
 PROWLARR_UNINSTALL_SCRIPT = "settings/torrents/uninstall_prowlarr.py"
@@ -314,6 +316,16 @@ ACTIONS: Dict[str, Dict[str, Any]] = {
         "execute_state": "RUN_ALL",
         "post_state": "MENU_SELECTION",
         "skip_prepare_plan": False,
+        "skip_confirm": True,
+    },
+
+    "Show README": {
+        "verb": "readme",
+        "prompt": "",
+        "execute_state": "SHOW_README",
+        "post_state": "MENU_SELECTION",
+        "skip_group_select": True,
+        "skip_prepare_plan": True,
         "skip_confirm": True,
     },
 
@@ -731,6 +743,19 @@ SUBMIT_TORRENTS_EXEC = [
 ]
 
 # ---------------------------------------------------------------------
+# SHOW README STEPS
+# ---------------------------------------------------------------------
+
+SHOW_README_EXEC = [
+    {
+        "phase": "exec",
+        "fn": display_readme,
+        "args": [README_PATH],
+        "result": "display_readme_result",
+    },
+]
+
+# ---------------------------------------------------------------------
 # SHOW CONFIG HELP STEPS
 # ---------------------------------------------------------------------
 
@@ -879,6 +904,13 @@ PIPELINE_STATES: Dict[str, Dict[str, Any]] = {
         "label": "SUBMIT_TORRENTS_COMPLETE",
     },
 
+    "SHOW_README": {
+        "pipeline": [
+            *SHOW_README_EXEC,
+        ],
+        "label": "DONE",
+    },
+    
     "RUN_ALL": {
         "pipeline": [
             *READ_WANTED_LIST_EXEC,
