@@ -106,7 +106,7 @@ OPTIONAL_PLAN_COLUMNS: Dict[str, Any] = {}
 # DEPENDENCIES
 # ---------------------------------------------------------------------
 
-DEPENDENCIES = ["7zip"]
+DEPENDENCIES = ["7zip", "libimage-exiftool-perl"]
 
 
 # ---------------------------------------------------------------------

@@ -8,6 +8,7 @@ Extract archives and consolidate files into a flat destination directory.
 from __future__ import annotations
 
 import shutil
+import os
 import zipfile
 import tarfile
 import hashlib
@@ -56,6 +57,7 @@ def find_archives(
         if path.is_file() and not path.is_symlink():
             if path.name.lower().endswith(extensions):
                 archives.append(path)
+                print(f"[OK] Archive found: {path}", flush=True)
     print(f"[OK] Archives found: {len(archives)}")
     return archives
 
@@ -68,7 +70,7 @@ def extract_archives(
     archives: List[Path],
     archive_extensions: List[str],
 ) -> List[Path]:
-    """Extract archives and any nested archives."""
+    """Extract archives and nested archives, preserving file timestamps."""
     extensions = tuple(ext.lower() for ext in archive_extensions)
     pending = list(archives)
     extracted = []
@@ -89,10 +91,16 @@ def extract_archives(
                 f"Extraction directory already exists: {directory}"
             )
         directory.mkdir()
+        print(f"[INFO] Extracting archive: {archive}", flush=True)
         try:
             if zipfile.is_zipfile(archive):
                 with zipfile.ZipFile(archive) as handle:
-                    handle.extractall(directory)
+                    for member in handle.infolist():
+                        path = Path(handle.extract(member, directory))
+                        if member.is_dir():
+                            continue
+                        timestamp = datetime(*member.date_time).timestamp()
+                        os.utime(path, (timestamp, timestamp))
             elif tarfile.is_tarfile(archive):
                 with tarfile.open(archive, "r:*") as handle:
                     handle.extractall(directory, filter="data")
@@ -121,8 +129,10 @@ def extract_archives(
         extracted.append(directory)
         for path in directory.rglob("*"):
             if path.is_file() and not path.is_symlink():
+                print(f"[OK] Extracted: {path}", flush=True)
                 if path.name.lower().endswith(extensions):
                     pending.append(path)
+        print(f"[OK] Archive extracted: {archive}", flush=True)
     print(f"[OK] Total archives extracted: {len(extracted)}")
     return extracted
 
@@ -143,6 +153,7 @@ def find_files(
         if path.is_file() and not path.is_symlink():
             if not path.name.lower().endswith(extensions):
                 files.append(path)
+                print(f"[OK] File found: {path}", flush=True)
     print(f"[OK] Files found: {len(files)} in {source_directory}")
     return files
 
@@ -191,7 +202,6 @@ def cleanup_extracted_directories(
 ) -> List[Path]:
     """Recursively remove generated extraction directories."""
     removed = []
-
     for directory in sorted(
         set(extracted_directories),
         key=lambda path: len(path.parts),
@@ -200,7 +210,7 @@ def cleanup_extracted_directories(
         if directory.is_dir() and not directory.is_symlink():
             shutil.rmtree(directory)
             removed.append(directory)
-
+            print(f"[OK] Directory removed: {directory}", flush=True)
     print(f"[OK] Total extraction directories removed: {len(removed)}")
     return removed
 
@@ -224,6 +234,7 @@ def copy_files(
             index += 1
         shutil.copy2(source, target)
         copied.append(target)
+        print(f"[OK] Copied: {source} -> {target}", flush=True)
     print(f"[OK] Total files copied: {len(copied)}")
     return copied
 
@@ -244,6 +255,7 @@ def move_files(
             index += 1
         shutil.move(str(source), str(target))
         moved.append(target)
+        print(f"[OK] Moved: {source} -> {target}", flush=True)
     print(f"[OK] Total files moved: {len(moved)}")
     return moved
 
@@ -271,11 +283,12 @@ def remove_duplicate_files(
             if filecmp.cmp(path, hashes[file_hash], shallow=False):
                 path.unlink()
                 removed.append(path)
+                print(f"[OK] Duplicate removed: {path} -> Retained: {hashes[file_hash]}", flush=True)
         else:
             hashes[file_hash] = path
     print(f"[OK] Total duplicate files removed: {len(removed)}")
     return removed
-    
+
 # ---------------------------------------------------------------------
 # ORGANIZE FILES
 # ---------------------------------------------------------------------
@@ -297,6 +310,44 @@ def organize_files(
     print(f"[OK] Total files organized: {len(moved)}")
     return moved
 
+
+# ---------------------------------------------------------------------
+# FILE DATE DETECTION
+# ---------------------------------------------------------------------
+
+def get_file_date(path: Path) -> datetime:
+    """Return embedded capture date or file modification date."""
+    try:
+        result = subprocess.run(
+            [
+                "exiftool",
+                "-s3",
+                "-d", "%Y-%m-%d %H:%M:%S",
+                "-DateTimeOriginal",
+                "-CreateDate",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        for value in result.stdout.splitlines():
+            try:
+                file_date = datetime.strptime(
+                    value.strip(),
+                    "%Y-%m-%d %H:%M:%S",
+                )
+                print(f"[OK] Embedded date: {path.name} -> {file_date}", flush=True)
+                return file_date
+            except ValueError:
+                continue
+    except (OSError, subprocess.SubprocessError):
+        pass
+    file_date = datetime.fromtimestamp(path.stat().st_mtime)
+    print(f"[OK] Modification date: {path.name} -> {file_date}", flush=True)
+    return file_date
+
 # ---------------------------------------------------------------------
 # ORGANIZE FILES BY YEAR
 # ---------------------------------------------------------------------
@@ -304,7 +355,7 @@ def organize_files(
 def organize_files_by_year(
     directories: List[str],
 ) -> List[Path]:
-    """Organize files into folders by modification year."""
+    """Organize files by embedded capture or modification year."""
     moved = []
     for directory in directories:
         source = Path(expand_path(directory))
@@ -313,7 +364,7 @@ def organize_files_by_year(
         for path in list(source.iterdir()):
             if not path.is_file() or path.is_symlink():
                 continue
-            year = datetime.fromtimestamp(path.stat().st_mtime).year
+            year = get_file_date(path).year
             destination = source / str(year)
             destination.mkdir(exist_ok=True)
             target = destination / path.name
@@ -334,7 +385,7 @@ def organize_files_by_month(
     directories: List[str],
     year_patterns: List[str],
 ) -> List[Path]:
-    """Organize files within year directories by modification month."""
+    """Organize files within year directories by embedded capture or modification month."""
     moved = []
     for directory in directories:
         source = Path(expand_path(directory))
@@ -347,7 +398,7 @@ def organize_files_by_month(
                 for path in list(year_directory.iterdir()):
                     if not path.is_file() or path.is_symlink():
                         continue
-                    month = datetime.fromtimestamp(path.stat().st_mtime).strftime("%m-%B")
+                    month = get_file_date(path).strftime("%m-%B")
                     destination = year_directory / month
                     destination.mkdir(exist_ok=True)
                     target = destination / path.name
