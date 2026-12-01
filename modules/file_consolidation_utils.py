@@ -315,38 +315,43 @@ def organize_files(
 # FILE DATE DETECTION
 # ---------------------------------------------------------------------
 
-def get_file_date(path: Path) -> datetime:
+def get_file_date(
+    path: Path,
+    embedded_date: bool = True,
+) -> datetime:
     """Return embedded capture date or file modification date."""
-    try:
-        result = subprocess.run(
-            [
-                "exiftool",
-                "-s3",
-                "-d", "%Y-%m-%d %H:%M:%S",
-                "-DateTimeOriginal",
-                "-CreateDate",
-                str(path),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=10,
-        )
-        for value in result.stdout.splitlines():
-            try:
-                file_date = datetime.strptime(
-                    value.strip(),
-                    "%Y-%m-%d %H:%M:%S",
-                )
-                print(f"[OK] Embedded date: {path.name} -> {file_date}", flush=True)
-                return file_date
-            except ValueError:
-                continue
-    except (OSError, subprocess.SubprocessError):
-        pass
+    if embedded_date:
+        try:
+            result = subprocess.run(
+                [
+                    "exiftool",
+                    "-s3",
+                    "-d", "%Y-%m-%d %H:%M:%S",
+                    "-DateTimeOriginal",
+                    "-CreateDate",
+                    str(path),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=10,
+            )
+            for value in result.stdout.splitlines():
+                try:
+                    file_date = datetime.strptime(
+                        value.strip(),
+                        "%Y-%m-%d %H:%M:%S",
+                    )
+                    print(f"[OK] Embedded date: {path.name} -> {file_date}", flush=True)
+                    return file_date
+                except ValueError:
+                    continue
+        except (OSError, subprocess.SubprocessError):
+            pass
     file_date = datetime.fromtimestamp(path.stat().st_mtime)
     print(f"[OK] Modification date: {path.name} -> {file_date}", flush=True)
     return file_date
+
 
 # ---------------------------------------------------------------------
 # ORGANIZE FILES BY YEAR
@@ -354,6 +359,7 @@ def get_file_date(path: Path) -> datetime:
 
 def organize_files_by_year(
     directories: List[str],
+    embedded_date: bool = True,
 ) -> List[Path]:
     """Organize files by embedded capture or modification year."""
     moved = []
@@ -364,7 +370,7 @@ def organize_files_by_year(
         for path in list(source.iterdir()):
             if not path.is_file() or path.is_symlink():
                 continue
-            year = get_file_date(path).year
+            year = get_file_date(path, embedded_date).year
             destination = source / str(year)
             destination.mkdir(exist_ok=True)
             target = destination / path.name
@@ -377,6 +383,7 @@ def organize_files_by_year(
     print(f"[OK] Total files organized by year: {len(moved)}")
     return moved
 
+
 # ---------------------------------------------------------------------
 # ORGANIZE FILES BY MONTH
 # ---------------------------------------------------------------------
@@ -384,6 +391,7 @@ def organize_files_by_year(
 def organize_files_by_month(
     directories: List[str],
     year_patterns: List[str],
+    embedded_date: bool = True,
 ) -> List[Path]:
     """Organize files within year directories by embedded capture or modification month."""
     moved = []
@@ -398,7 +406,7 @@ def organize_files_by_month(
                 for path in list(year_directory.iterdir()):
                     if not path.is_file() or path.is_symlink():
                         continue
-                    month = get_file_date(path).strftime("%m-%B")
+                    month = get_file_date(path, embedded_date).strftime("%m-%B")
                     destination = year_directory / month
                     destination.mkdir(exist_ok=True)
                     target = destination / path.name

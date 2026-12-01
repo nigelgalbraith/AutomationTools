@@ -42,6 +42,7 @@ YEAR_KEYS_SECTION = "year_keys"
 DIRECTORIES_KEY = "directories"
 MONTH_KEYS_SECTION = "month_keys"
 YEAR_PATTERNS_KEY = "year_patterns"
+EMBEDDED_DATE_KEY = "embedded_date"
 
 # ---------------------------------------------------------------------
 # VALIDATION CONFIG
@@ -53,6 +54,7 @@ VALIDATION_CONFIG: Dict[str, Any] = {
         ORGANIZATION_KEYS_SECTION: dict,
         YEAR_KEYS_SECTION: dict,
         MONTH_KEYS_SECTION: dict,
+        EMBEDDED_DATE_KEY: bool,
     },
 }
 
@@ -97,6 +99,7 @@ PLAN_COLUMN_ORDER = [
     ORGANIZATION_KEYS_SECTION,
     YEAR_KEYS_SECTION,
     MONTH_KEYS_SECTION,
+    EMBEDDED_DATE_KEY,
 ]
 
 OPTIONAL_PLAN_COLUMNS: Dict[str, Any] = {}
@@ -363,6 +366,7 @@ ORGANIZE_FILES_BY_YEAR_EXEC = [
         "fn": organize_files_by_year,
         "args": [
             f"meta.{YEAR_KEYS_SECTION}.{DIRECTORIES_KEY}",
+            f"meta.{EMBEDDED_DATE_KEY}",
         ],
         "when": "paths_valid",
         "result": "organized_year_files",
@@ -380,6 +384,7 @@ ORGANIZE_FILES_BY_MONTH_EXEC = [
         "args": [
             f"meta.{MONTH_KEYS_SECTION}.{DIRECTORIES_KEY}",
             f"meta.{MONTH_KEYS_SECTION}.{YEAR_PATTERNS_KEY}",
+            f"meta.{EMBEDDED_DATE_KEY}",
         ],
         "when": "paths_valid",
         "result": "organized_month_files",
