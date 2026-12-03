@@ -585,3 +585,49 @@ def cleanup_archived_files(
             current = current.parent
     print(f"[OK] Total original files cleaned up: {len(cleaned)}")
     return cleaned
+
+# ---------------------------------------------------------------------
+# EXTRACT REMOVED ARCHIVES
+# ---------------------------------------------------------------------
+
+def extract_removed_archives(
+    removed_files_directory: str,
+    archive_name: str,
+) -> List[Path]:
+    """Extract removed-file archives into the removed-files directory."""
+    destination = Path(expand_path(removed_files_directory)).resolve()
+    archive_stem = archive_name.strip()
+    if archive_stem.lower().endswith(".zip"):
+        archive_stem = archive_stem[:-4]
+    extracted = []
+    archives = sorted(
+        path for path in destination.iterdir()
+        if path.is_file()
+        and not path.is_symlink()
+        and path.suffix.lower() == ".zip"
+        and (
+            path.stem == archive_stem
+            or path.stem.startswith(archive_stem + "_")
+        )
+    )
+    for archive in archives:
+        with zipfile.ZipFile(archive, "r") as handle:
+            bad_member = handle.testzip()
+            if bad_member is not None:
+                raise zipfile.BadZipFile(f"Invalid archive member: {bad_member}")
+            for member in handle.infolist():
+                target = (destination / member.filename).resolve()
+                if not target.is_relative_to(destination):
+                    raise ValueError(f"Invalid archive path: {target}")
+                if not member.is_dir() and (target.exists() or target.is_symlink()):
+                    raise FileExistsError(f"Extraction target already exists: {target}")
+            for member in handle.infolist():
+                path = Path(handle.extract(member, destination))
+                if not member.is_dir():
+                    timestamp = datetime(*member.date_time).timestamp()
+                    os.utime(path, (timestamp, timestamp))
+                    extracted.append(path)
+                    print(f"[OK] Extracted: {path}", flush=True)
+        archive.unlink()
+        print(f"[OK] Archive removed: {archive}", flush=True)
+    return extracted

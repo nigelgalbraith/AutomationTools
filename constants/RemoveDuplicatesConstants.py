@@ -11,6 +11,7 @@ from modules.file_consolidation_utils import (
     find_removed_files,
     compress_files,
     cleanup_archived_files,
+    extract_removed_archives,
 )
 
 
@@ -122,10 +123,19 @@ ACTIONS: Dict[str, Dict[str, Any]] = {
         "skip_confirm": False,
     },
 
-    "Run All": {
+    "Run All Removal Steps": {
         "verb": "run_all",
-        "prompt": "Run all duplicate removal operations? [y/n]: ",
+        "prompt": "Run all configured duplicate removal steps? [y/n]: ",
         "execute_state": "RUN_ALL",
+        "post_state": "MENU_SELECTION",
+        "skip_prepare_plan": False,
+        "skip_confirm": False,
+    },
+
+    "Restore Duplicate Files": {
+        "verb": "restore_duplicate_files",
+        "prompt": "Restore removed duplicate files? [y/n]: ",
+        "execute_state": "RESTORE_DUPLICATE_FILES",
         "post_state": "MENU_SELECTION",
         "skip_prepare_plan": False,
         "skip_confirm": False,
@@ -255,6 +265,46 @@ CLEANUP_REMOVED_FILES_EXEC = [
     },
 ]
 
+# ---------------------------------------------------------------------
+# RESTORE DUPLICATE FILES STEPS
+# ---------------------------------------------------------------------
+
+RESTORE_DUPLICATE_FILES_EXEC = [
+    {
+        "phase": "exec",
+        "fn": extract_removed_archives,
+        "args": [
+            f"meta.{DUPLICATE_KEYS_SECTION}.{REMOVED_FILES_DIRECTORY_KEY}",
+            f"meta.{DUPLICATE_KEYS_SECTION}.{ARCHIVE_NAME_KEY}",
+        ],
+        "when": [
+            "paths_valid",
+            f"meta.{DUPLICATE_KEYS_SECTION}.{COMPRESS_REMOVED_FILES_KEY}",
+        ],
+        "result": "extracted_archives",
+    },
+    {
+        "phase": "exec",
+        "fn": find_removed_files,
+        "args": [
+            f"meta.{DUPLICATE_KEYS_SECTION}.{REMOVED_FILES_DIRECTORY_KEY}",
+            f"meta.{DUPLICATE_KEYS_SECTION}.{ARCHIVE_NAME_KEY}",
+        ],
+        "when": "paths_valid",
+        "result": "removed_files",
+    },
+    {
+        "phase": "exec",
+        "fn": move_files,
+        "args": [
+            "removed_files",
+            f"meta.{DUPLICATE_KEYS_SECTION}.{SOURCE_DIRECTORY_KEY}",
+            f"meta.{DUPLICATE_KEYS_SECTION}.{REMOVED_FILES_DIRECTORY_KEY}",
+        ],
+        "when": ["paths_valid", "removed_files"],
+        "result": "restored_files",
+    },
+]
 
 # ---------------------------------------------------------------------
 # SHOW CONFIG HELP STEPS
@@ -310,6 +360,15 @@ PIPELINE_STATES: Dict[str, Dict[str, Any]] = {
             *CLEANUP_REMOVED_FILES_EXEC,
         ],
         "label": "RUN_ALL_COMPLETE",
+    },
+
+
+    "RESTORE_DUPLICATE_FILES": {
+        "pipeline": [
+            *VALIDATE_PATHS_PRE,
+            *RESTORE_DUPLICATE_FILES_EXEC,
+        ],
+        "label": "RESTORE_DUPLICATE_FILES_COMPLETE",
     },
 
     "SHOW_CONFIG_DOC": {
