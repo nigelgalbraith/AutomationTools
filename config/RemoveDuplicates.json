@@ -1,0 +1,20 @@
+{
+  "FilesOne": {
+    "duplicate_keys": {
+      "source_directory": "~/Documents/AutomationToolsData/RemoveDuplicates/SourceOne",
+      "removed_files_directory": "~/Documents/AutomationToolsData/RemoveDuplicates/RemovedOne",
+      "remove_latest_creation_date": true,
+      "compress_removed_files": true,
+      "archive_name": "RemovedDuplicates"
+    }
+  },
+  "FilesTwo": {
+    "duplicate_keys": {
+      "source_directory": "~/Documents/AutomationToolsData/RemoveDuplicates/SourceTwo",
+      "removed_files_directory": "~/Documents/AutomationToolsData/RemoveDuplicates/RemovedTwo",
+      "remove_latest_creation_date": false,
+      "compress_removed_files": false,
+      "archive_name": "DuplicateFileBackup"
+    }
+  }
+}
