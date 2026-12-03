@@ -222,33 +222,48 @@ def move_files(
     files: List[Path],
     destination_directory: str,
     source_directory: str | None = None,
-) -> List[Path]:
-    """Move files, preserving relative paths when a source directory is supplied."""
+    return_mapping: bool = False,
+) -> List[Path] | dict[Path, Path]:
+    """Move files, optionally preserving paths and returning a source mapping."""
     destination = Path(expand_path(destination_directory))
-    source_root = Path(expand_path(source_directory)).resolve() if source_directory is not None else None
+    source_root = (
+        Path(expand_path(source_directory)).resolve()
+        if source_directory is not None
+        else None
+    )
     if source_root is not None:
         destination = destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     moved = []
+    mapping = {}
     for source in files:
         source = Path(source)
         if not source.is_file() or source.is_symlink():
             continue
-        relative_path = source.resolve().relative_to(source_root) if source_root is not None else Path(source.name)
+        original = source.resolve()
+        relative_path = (
+            original.relative_to(source_root)
+            if source_root is not None
+            else Path(source.name)
+        )
         target = destination / relative_path
         if not target.parent.resolve().is_relative_to(destination.resolve()):
-            raise ValueError(f"Target directory is outside destination: {target.parent}")
+            raise ValueError(
+                f"Target directory is outside destination: {target.parent}"
+            )
         target.parent.mkdir(parents=True, exist_ok=True)
         index = 1
         while target.exists() or target.is_symlink():
-            target = target.with_name(f"{source.stem}_{index}{source.suffix}")
+            target = target.with_name(
+                f"{source.stem}_{index}{source.suffix}"
+            )
             index += 1
         shutil.move(str(source), str(target))
         moved.append(target)
+        mapping[original] = target.resolve()
         print(f"[OK] Moved: {source} -> {target}", flush=True)
     print(f"[OK] Total files moved: {len(moved)}")
-    return moved
-
+    return mapping if return_mapping else moved
 
 # ---------------------------------------------------------------------
 # DUPLICATE FILE REMOVAL
@@ -593,41 +608,91 @@ def cleanup_archived_files(
 def extract_removed_archives(
     removed_files_directory: str,
     archive_name: str,
-) -> List[Path]:
-    """Extract removed-file archives into the removed-files directory."""
+) -> dict[Path, dict[str, Path]]:
+    """Extract removed-file archives without deleting them."""
     destination = Path(expand_path(removed_files_directory)).resolve()
     archive_stem = archive_name.strip()
     if archive_stem.lower().endswith(".zip"):
         archive_stem = archive_stem[:-4]
-    extracted = []
+    extracted = {}
+    if not destination.is_dir():
+        return extracted
     archives = sorted(
         path for path in destination.iterdir()
         if path.is_file()
         and not path.is_symlink()
         and path.suffix.lower() == ".zip"
-        and (
-            path.stem == archive_stem
-            or path.stem.startswith(archive_stem + "_")
-        )
+        and (path.stem == archive_stem or path.stem.startswith(archive_stem + "_"))
     )
     for archive in archives:
+        extracted[archive] = {}
         with zipfile.ZipFile(archive, "r") as handle:
-            bad_member = handle.testzip()
-            if bad_member is not None:
-                raise zipfile.BadZipFile(f"Invalid archive member: {bad_member}")
             for member in handle.infolist():
-                target = (destination / member.filename).resolve()
-                if not target.is_relative_to(destination):
-                    raise ValueError(f"Invalid archive path: {target}")
-                if not member.is_dir() and (target.exists() or target.is_symlink()):
-                    raise FileExistsError(f"Extraction target already exists: {target}")
-            for member in handle.infolist():
-                path = Path(handle.extract(member, destination))
-                if not member.is_dir():
-                    timestamp = datetime(*member.date_time).timestamp()
-                    os.utime(path, (timestamp, timestamp))
-                    extracted.append(path)
-                    print(f"[OK] Extracted: {path}", flush=True)
-        archive.unlink()
-        print(f"[OK] Archive removed: {archive}", flush=True)
+                if member.is_dir():
+                    continue
+                relative = Path(member.filename)
+                target = destination / relative
+                if relative.is_absolute() or ".." in relative.parts or "\\" in member.filename:
+                    raise ValueError(f"Invalid archive path: {member.filename}")
+                if not target.resolve().is_relative_to(destination):
+                    raise ValueError(f"Invalid archive path: {member.filename}")
+                if member.filename in extracted[archive]:
+                    raise ValueError(f"Duplicate archive member: {member.filename}")
+                original = target
+                index = 1
+                if target.parent == destination and target.suffix.lower() == ".zip":
+                    if target.stem == archive_stem or target.stem.startswith(archive_stem + "_"):
+                        original = target.with_name(f"restored_{target.name}")
+                        target = original
+                while target.exists() or target.is_symlink():
+                    target = original.with_name(f"{original.stem}_{index}{original.suffix}")
+                    index += 1
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as output:
+                    try:
+                        with handle.open(member) as input_file:
+                            shutil.copyfileobj(input_file, output)
+                    except Exception:
+                        output.close()
+                        target.unlink()
+                        raise
+                timestamp = datetime(*member.date_time).timestamp()
+                os.utime(target, (timestamp, timestamp))
+                extracted[archive][member.filename] = target.resolve()
+                print(f"[OK] Extracted: {target}", flush=True)
+        print(f"[OK] Archive extracted: {archive}", flush=True)
+    print(f"[OK] Total archives extracted: {len(extracted)}")
     return extracted
+
+
+# ---------------------------------------------------------------------
+# CLEANUP RESTORED ARCHIVES
+# ---------------------------------------------------------------------
+
+def cleanup_restored_archives(
+    extracted_archives: dict[Path, dict[str, Path]],
+    restored_files: dict[Path, Path] | None,
+    source_directory: str,
+    removed_files_directory: str,
+) -> List[Path]:
+    """Remove restored archives and empty directories after restoration."""
+    source = Path(expand_path(source_directory)).resolve()
+    destination = Path(expand_path(removed_files_directory)).resolve()
+    restored_files = restored_files or {}
+    cleaned = []
+    for archive, extracted_files in extracted_archives.items():
+        for path in extracted_files.values():
+            target = restored_files.get(path)
+            if target is None or not target.is_file() or not target.resolve().is_relative_to(source):
+                raise ValueError(f"File was not restored: {path}")
+        archive.unlink()
+        cleaned.append(archive)
+        print(f"[OK] Archive removed: {archive}", flush=True)
+    for directory in sorted(destination.rglob("*"), key=lambda path: len(path.parts), reverse=True):
+        if directory.is_dir() and not directory.is_symlink():
+            if not any(directory.iterdir()):
+                directory.rmdir()
+                cleaned.append(directory)
+                print(f"[OK] Directory removed: {directory}", flush=True)
+    print(f"[OK] Total restored items cleaned up: {len(cleaned)}")
+    return cleaned

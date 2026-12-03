@@ -12,6 +12,7 @@ from modules.file_consolidation_utils import (
     compress_files,
     cleanup_archived_files,
     extract_removed_archives,
+    cleanup_restored_archives,
 )
 
 
@@ -265,6 +266,7 @@ CLEANUP_REMOVED_FILES_EXEC = [
     },
 ]
 
+
 # ---------------------------------------------------------------------
 # RESTORE DUPLICATE FILES STEPS
 # ---------------------------------------------------------------------
@@ -277,10 +279,7 @@ RESTORE_DUPLICATE_FILES_EXEC = [
             f"meta.{DUPLICATE_KEYS_SECTION}.{REMOVED_FILES_DIRECTORY_KEY}",
             f"meta.{DUPLICATE_KEYS_SECTION}.{ARCHIVE_NAME_KEY}",
         ],
-        "when": [
-            "paths_valid",
-            f"meta.{DUPLICATE_KEYS_SECTION}.{COMPRESS_REMOVED_FILES_KEY}",
-        ],
+        "when": "paths_valid",
         "result": "extracted_archives",
     },
     {
@@ -300,9 +299,30 @@ RESTORE_DUPLICATE_FILES_EXEC = [
             "removed_files",
             f"meta.{DUPLICATE_KEYS_SECTION}.{SOURCE_DIRECTORY_KEY}",
             f"meta.{DUPLICATE_KEYS_SECTION}.{REMOVED_FILES_DIRECTORY_KEY}",
+            True,
         ],
         "when": ["paths_valid", "removed_files"],
         "result": "restored_files",
+    },
+]
+
+
+# ---------------------------------------------------------------------
+# CLEANUP RESTORED FILES STEPS
+# ---------------------------------------------------------------------
+
+CLEANUP_RESTORED_FILES_EXEC = [
+    {
+        "phase": "exec",
+        "fn": cleanup_restored_archives,
+        "args": [
+            "extracted_archives",
+            "restored_files",
+            f"meta.{DUPLICATE_KEYS_SECTION}.{SOURCE_DIRECTORY_KEY}",
+            f"meta.{DUPLICATE_KEYS_SECTION}.{REMOVED_FILES_DIRECTORY_KEY}",
+        ],
+        "when": "paths_valid",
+        "result": "restore_cleanup_result",
     },
 ]
 
@@ -367,6 +387,7 @@ PIPELINE_STATES: Dict[str, Dict[str, Any]] = {
         "pipeline": [
             *VALIDATE_PATHS_PRE,
             *RESTORE_DUPLICATE_FILES_EXEC,
+            *CLEANUP_RESTORED_FILES_EXEC,
         ],
         "label": "RESTORE_DUPLICATE_FILES_COMPLETE",
     },
