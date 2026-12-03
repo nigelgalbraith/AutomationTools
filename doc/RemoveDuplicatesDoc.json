@@ -1,0 +1,38 @@
+{
+  "FIXED_FIELDS": [
+    "<GROUP>.duplicate_keys",
+    "<GROUP>.duplicate_keys.source_directory",
+    "<GROUP>.duplicate_keys.removed_files_directory",
+    "<GROUP>.duplicate_keys.remove_latest_creation_date",
+    "<GROUP>.duplicate_keys.compress_removed_files",
+    "<GROUP>.duplicate_keys.archive_name"
+  ],
+  "EDITABLE_FIELDS": [
+    "<GROUP>",
+    "<GROUP>.duplicate_keys.source_directory",
+    "<GROUP>.duplicate_keys.removed_files_directory",
+    "<GROUP>.duplicate_keys.remove_latest_creation_date",
+    "<GROUP>.duplicate_keys.compress_removed_files",
+    "<GROUP>.duplicate_keys.archive_name"
+  ],
+  "EXAMPLE": {
+    "Files": {
+      "duplicate_keys": {
+        "source_directory": "~/Downloads/Source",
+        "removed_files_directory": "~/Downloads/RemovedDuplicates",
+        "remove_latest_creation_date": true,
+        "compress_removed_files": true,
+        "archive_name": "RemovedDuplicates"
+      }
+    }
+  },
+  "DESCRIPTION": {
+    "<GROUP>": "Each top-level JSON key is a named duplicate removal job.",
+    "<GROUP>.duplicate_keys": "Required. Configuration for duplicate file removal.",
+    "<GROUP>.duplicate_keys.source_directory": "Required. Existing source directory recursively scanned for duplicate files.",
+    "<GROUP>.duplicate_keys.removed_files_directory": "Required. Destination directory for duplicate files. Original directory structure relative to the source directory is preserved.",
+    "<GROUP>.duplicate_keys.remove_latest_creation_date": "Required. True retains the oldest-created copy and moves newer duplicates. False retains the newest-created copy and moves older duplicates.",
+    "<GROUP>.duplicate_keys.compress_removed_files": "Required. True enables compression and cleanup. False skips compression and cleanup.",
+    "<GROUP>.duplicate_keys.archive_name": "Required. Base filename for the ZIP archive. The .zip extension is added automatically. If the name already exists, a timestamp is appended. The tool does not re-archive its own previous root-level archive."
+  }
+}

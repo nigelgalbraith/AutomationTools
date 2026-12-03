@@ -38,6 +38,7 @@ The loader manages common execution tasks while tool-specific functionality rema
 - **Function Utility** — Provides function inspection and usage information.
 - **Router Configuration** — Decodes, extracts, edits and re-encodes router backups using JSON model specifications and configurable paths.
 - **File Consolidation** — Extracts archives, consolidates files, removes binary duplicates and organizes files by extension, year and month.
+- **Remove Duplicates** — Identifies binary duplicate files, retains copies based on creation dates, moves redundant files while preserving directory structure, and optionally compresses and cleans up removed files.
 - **YouTube Downloader** — Installs and updates yt-dlp, downloads YouTube playlists in configurable audio and video formats, and maintains a download archive to prevent repeated downloads.
 - **Downloads** — Downloads files from configured URL lists, supports optional archive extraction, identifies missing files and maintains download tracking information.
 - **Torrent Downloader** — Identifies missing library items, searches and filters torrent results using Prowlarr, removes duplicate torrents and submits selected results to KTorrent.
@@ -354,6 +355,7 @@ AutomationTools/
 │   ├── UbuntuISOEditorConstants.py
 │   ├── RouterConstants.py
 │   ├── FileConsolidationConstants.py
+│   ├── RemoveDuplicatesConstants.py
 │   ├── YouTubeConstants.py
 │   ├── DownloadConstants.py
 │   └── TorrentConstants.py
@@ -365,6 +367,7 @@ AutomationTools/
 │   ├── UbuntuISOEditor.json
 │   ├── RouterConfig.json
 │   ├── FileConsolidation.json
+│   ├── RemoveDuplicates.json
 │   ├── YouTube.json
 │   ├── Download.json
 │   └── Torrent.json
@@ -376,6 +379,7 @@ AutomationTools/
 │   ├── UbuntuISOEditorDoc.json
 │   ├── RouterDoc.json
 │   ├── FileConsolidationDoc.json
+│   ├── RemoveDuplicatesDoc.json
 │   ├── YouTubeDoc.json
 │   ├── DownloadDoc.json
 │   ├── DownloadReadMe.md
@@ -441,7 +445,7 @@ The framework can be extended with additional tools, configurations, documentati
 ### Requirements
 
 - Python 3.10+
-- Python 3.11+ for File Consolidation
+- Python 3.11+ for File Consolidation and Remove Duplicates
 - Linux environment
 - Tool-specific Python and system dependencies
 - Docker for functionality that uses containerized services
@@ -527,6 +531,12 @@ File Consolidation:
 
 ```bash
 python3 AutomationLoader.py --constants constants.FileConsolidationConstants
+```
+
+Remove Duplicates:
+
+```bash
+python3 AutomationLoader.py --constants constants.RemoveDuplicatesConstants
 ```
 
 YouTube Downloader:
@@ -1482,6 +1492,130 @@ python3 AutomationLoader.py --constants constants.FileConsolidationConstants
 - Year and month organization use modification dates rather than creation dates.
 - ZIP extraction may not preserve original modification timestamps.
 - Execution failures are recorded by the loader.
+- Important files should be backed up before processing.
+
+---
+## Remove Duplicates
+
+The Remove Duplicates utility identifies duplicate files, moves redundant
+copies to a separate directory and optionally compresses and cleans up
+the removed files.
+
+### Features
+
+- Recursively scan source directories
+- Identify binary duplicates using SHA-256 and byte comparison
+- Retain the oldest or newest copy
+- Preserve relative directory structures
+- Prevent filename overwrites using numeric suffixes
+- Compress removed files into ZIP archives
+- Verify archive integrity and file contents before cleanup
+- Exclude previously generated archives
+- Support multiple independent configuration groups
+- Execute individual processing stages
+- Run the complete workflow
+
+### Configuration
+
+```text
+config/RemoveDuplicates.json
+```
+
+Constants:
+
+```text
+constants/RemoveDuplicatesConstants.py
+```
+
+Documentation:
+
+```text
+doc/RemoveDuplicatesDoc.json
+```
+
+Shared utility modules:
+
+```text
+modules/file_consolidation_utils.py
+modules/system_utils.py
+```
+
+### Available Actions
+
+- Find Duplicate Files
+- Move Duplicate Files
+- Compress Removed Files
+- Run All
+- Show config help
+- Cancel
+
+### Configuration Groups
+
+Example:
+
+```json
+{
+  "Files": {
+    "duplicate_keys": {
+      "source_directory": "~/Downloads/Source",
+      "removed_files_directory": "~/Downloads/RemovedDuplicates",
+      "remove_latest_creation_date": true,
+      "compress_removed_files": true,
+      "archive_name": "RemovedDuplicates"
+    }
+  }
+}
+```
+
+### Configuration Keys
+
+| Key | Description |
+|---|---|
+| `source_directory` | Directory recursively scanned for duplicate files |
+| `removed_files_directory` | Destination directory for redundant copies |
+| `remove_latest_creation_date` | True retains the oldest copy. False retains the newest copy |
+| `compress_removed_files` | Enable compression and cleanup of removed files |
+| `archive_name` | Base filename for the generated ZIP archive |
+
+### Workflow
+
+1. Validate source and removed-files directories.
+2. Find duplicate files.
+3. Determine which copies should be retained.
+4. Move redundant copies while preserving directory structure.
+5. Find removed files awaiting compression.
+6. Compress removed files when enabled.
+7. Verify archive integrity and file contents.
+8. Clean up successfully archived files.
+
+Individual actions can be executed independently.
+
+Run All executes the complete workflow in pipeline order.
+
+### Running the Remove Duplicates Utility
+
+Start AutomationLoader:
+
+```bash
+python3 AutomationLoader.py
+```
+
+Alternatively, launch the utility directly:
+
+```bash
+python3 AutomationLoader.py --constants constants.RemoveDuplicatesConstants
+```
+
+### Important Notes
+
+- Source and removed-files directories must not overlap.
+- Duplicate detection identifies exact binary duplicates, not similar files.
+- File modification time is used when creation time is unavailable.
+- Original relative directory structures are preserved.
+- Existing archives are retained using timestamp suffixes.
+- Compression settings apply to both Run All and Compress Removed Files.
+- Removed files are retained when compression is disabled.
+- Cleanup requires successful archive verification.
 - Important files should be backed up before processing.
 
 ---

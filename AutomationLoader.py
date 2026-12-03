@@ -59,6 +59,7 @@ AVAILABLE_CONSTANTS = {
     "Ubuntu ISO Editor utility": ("constants.UbuntuISOEditorConstants", 1000),
     "Router Editor Utility": ("constants.RouterConstants", 1000),
     "File Consolidation utility": ("constants.FileConsolidationConstants", 1000),
+    "Remove Duplicates utility": ("constants.RemoveDuplicatesConstants", 1000),
     "YouTube utility": ("constants.YouTubeConstants", 1000),
     "Download utility": ("constants.DownloadConstants", 1000),
     "Torrent utility": ("constants.TorrentConstants", 1000),

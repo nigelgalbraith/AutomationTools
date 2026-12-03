@@ -5,7 +5,6 @@ from typing import Dict, Any
 
 from modules.display_utils import display_config_doc
 from modules.file_consolidation_utils import (
-    validate_consolidation_paths,
     find_archives,
     extract_archives,
     find_files,
@@ -13,11 +12,14 @@ from modules.file_consolidation_utils import (
     copy_files,
     move_files,
     cleanup_extracted_directories,
+    find_duplicate_files,
     remove_duplicate_files,
     organize_files,
     organize_files_by_year,
     organize_files_by_month,
 )
+
+from modules.system_utils import validate_directory_paths
 
 
 # ---------------------------------------------------------------------
@@ -208,10 +210,11 @@ ACTIONS: Dict[str, Dict[str, Any]] = {
 VALIDATE_PATHS_PRE = [
     {
         "phase": "pre",
-        "fn": validate_consolidation_paths,
+        "fn": validate_directory_paths,
         "args": [
             f"meta.{FILE_KEYS_SECTION}.{SOURCE_DIRECTORY_KEY}",
             f"meta.{FILE_KEYS_SECTION}.{DESTINATION_DIRECTORY_KEY}",
+            True,
         ],
         "result": "paths_valid",
     },
@@ -330,11 +333,20 @@ COPY_SOURCE_FILES_EXEC = [
 REMOVE_DUPLICATE_FILES_EXEC = [
     {
         "phase": "exec",
-        "fn": remove_duplicate_files,
+        "fn": find_duplicate_files,
         "args": [
             f"meta.{FILE_KEYS_SECTION}.{DESTINATION_DIRECTORY_KEY}",
         ],
         "when": "paths_valid",
+        "result": "duplicate_files",
+    },
+    {
+        "phase": "exec",
+        "fn": remove_duplicate_files,
+        "args": [
+            "duplicate_files",
+        ],
+        "when": ["paths_valid", "duplicate_files"],
         "result": "removed_duplicates",
     },
 ]

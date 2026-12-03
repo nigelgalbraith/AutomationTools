@@ -2,7 +2,7 @@
 """
 file_consolidation_utils.py
 
-Extract archives and consolidate files into a flat destination directory.
+Extract, consolidate, organize, identify duplicates, and archive files.
 """
 
 from __future__ import annotations
@@ -19,27 +19,6 @@ from typing import List
 from datetime import datetime
 
 from modules.system_utils import expand_path
-
-
-# ---------------------------------------------------------------------
-# PATH VALIDATION
-# ---------------------------------------------------------------------
-
-def validate_consolidation_paths(
-    source_directory: str,
-    destination_directory: str,
-) -> bool:
-    """Validate source and destination directories."""
-    source = Path(expand_path(source_directory)).resolve()
-    destination = Path(expand_path(destination_directory)).resolve()
-    if not source.is_dir():
-        raise NotADirectoryError(source)
-    if destination == source or destination.is_relative_to(source):
-        raise ValueError("Destination must be outside the source directory.")
-    if destination.exists() and not destination.is_dir():
-        raise NotADirectoryError(destination)
-    return True
-
 
 # ---------------------------------------------------------------------
 # ARCHIVE COLLECTION
@@ -143,11 +122,11 @@ def extract_archives(
 
 def find_files(
     source_directory: str,
-    archive_extensions: List[str],
+    archive_extensions: List[str] | None = None,
 ) -> List[Path]:
     """Find all files within the source directory, excluding archives."""
     source = Path(expand_path(source_directory))
-    extensions = tuple(ext.lower() for ext in archive_extensions)
+    extensions = tuple(ext.lower() for ext in (archive_extensions or []))
     files = []
     for path in source.rglob("*"):
         if path.is_file() and not path.is_symlink():
@@ -242,16 +221,27 @@ def copy_files(
 def move_files(
     files: List[Path],
     destination_directory: str,
+    source_directory: str | None = None,
 ) -> List[Path]:
-    """Move files into a flat destination directory."""
+    """Move files, preserving relative paths when a source directory is supplied."""
     destination = Path(expand_path(destination_directory))
+    source_root = Path(expand_path(source_directory)).resolve() if source_directory is not None else None
+    if source_root is not None:
+        destination = destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     moved = []
     for source in files:
-        target = destination / source.name
+        source = Path(source)
+        if not source.is_file() or source.is_symlink():
+            continue
+        relative_path = source.resolve().relative_to(source_root) if source_root is not None else Path(source.name)
+        target = destination / relative_path
+        if not target.parent.resolve().is_relative_to(destination.resolve()):
+            raise ValueError(f"Target directory is outside destination: {target.parent}")
+        target.parent.mkdir(parents=True, exist_ok=True)
         index = 1
         while target.exists() or target.is_symlink():
-            target = destination / f"{source.stem}_{index}{source.suffix}"
+            target = target.with_name(f"{source.stem}_{index}{source.suffix}")
             index += 1
         shutil.move(str(source), str(target))
         moved.append(target)
@@ -264,30 +254,47 @@ def move_files(
 # DUPLICATE FILE REMOVAL
 # ---------------------------------------------------------------------
 
-def remove_duplicate_files(
-    destination_directory: str,
+def find_duplicate_files(
+    source_directory: str,
+    remove_latest_creation_date: bool | None = None,
 ) -> List[Path]:
-    """Remove duplicate files, prioritizing previously organized files."""
-    destination = Path(expand_path(destination_directory))
-    hashes = {}
-    removed = []
-    paths = sorted(destination.rglob("*"))
-    organized = [path for path in paths if path.parent != destination]
-    unorganized = [path for path in paths if path.parent == destination]
-    for path in organized + unorganized:
-        if not path.is_file() or path.is_symlink():
-            continue
+    """Find duplicates; None prioritizes organized files, True retains oldest, False newest."""
+    source = Path(expand_path(source_directory)).resolve()
+    paths = find_files(str(source))
+    if remove_latest_creation_date is None:
+        paths.sort(key=lambda path: (path.parent == source, path))
+    else:
+        paths.sort(key=lambda path: (get_creation_timestamp(path), str(path)), reverse=not remove_latest_creation_date)
+    hashes: dict[str, List[Path]] = {}
+    duplicates = []
+    for path in paths:
         with path.open("rb") as handle:
             file_hash = hashlib.file_digest(handle, "sha256").hexdigest()
-        if file_hash in hashes:
-            if filecmp.cmp(path, hashes[file_hash], shallow=False):
-                path.unlink()
-                removed.append(path)
-                print(f"[OK] Duplicate removed: {path} -> Retained: {hashes[file_hash]}", flush=True)
+        candidates = hashes.setdefault(file_hash, [])
+        retained = next((candidate for candidate in candidates if filecmp.cmp(path, candidate, shallow=False)), None)
+        if retained is None:
+            candidates.append(path)
         else:
-            hashes[file_hash] = path
+            duplicates.append(path)
+            print(f"[OK] Duplicate found: {path} -> Retained: {retained}", flush=True)
+    print(f"[OK] Total duplicate files found: {len(duplicates)}")
+    return duplicates
+
+
+def remove_duplicate_files(
+    duplicate_files: List[Path],
+) -> List[Path]:
+    """Delete the duplicate files selected by the preceding pipeline step."""
+    removed = []
+    for path in duplicate_files:
+        path = Path(path)
+        if path.is_file() and not path.is_symlink():
+            path.unlink()
+            removed.append(path)
+            print(f"[OK] Duplicate removed: {path}", flush=True)
     print(f"[OK] Total duplicate files removed: {len(removed)}")
     return removed
+
 
 # ---------------------------------------------------------------------
 # ORGANIZE FILES
@@ -309,6 +316,24 @@ def organize_files(
             moved.extend(move_files(files, settings["directory"]))
     print(f"[OK] Total files organized: {len(moved)}")
     return moved
+
+
+# ---------------------------------------------------------------------
+# FILE CREATION DATE
+# ---------------------------------------------------------------------
+
+def get_creation_timestamp(path: Path) -> float:
+    """Return the best creation-time value exposed by the operating system.
+    Windows exposes creation time as st_ctime. Platforms exposing st_birthtime
+    use that. On platforms exposing neither, st_mtime is used as a documented
+    fallback; it is not a true creation timestamp.
+    """
+    stat = path.stat()
+    if hasattr(stat, "st_birthtime"):
+        return stat.st_birthtime
+    if os.name == "nt":
+        return stat.st_ctime
+    return stat.st_mtime
 
 
 # ---------------------------------------------------------------------
@@ -418,3 +443,145 @@ def organize_files_by_month(
                     moved.append(target)
     print(f"[OK] Total files organized by month: {len(moved)}")
     return moved
+
+
+# ---------------------------------------------------------------------
+# FIND REMOVED FILES
+# ---------------------------------------------------------------------
+
+def find_removed_files(
+    removed_files_directory: str,
+    archive_name: str,
+) -> List[Path]:
+    """Find files awaiting compression, excluding prior archives for this job."""
+    destination = Path(expand_path(removed_files_directory)).resolve()
+    if not destination.is_dir():
+        print("[INFO] Removed files directory does not exist.")
+        return []
+    archive_stem = archive_name.strip()
+    if archive_stem.lower().endswith(".zip"):
+        archive_stem = archive_stem[:-4]
+    files = []
+    for path in find_files(str(destination)):
+        if path.parent == destination and path.suffix.lower() == ".zip":
+            if path.stem == archive_stem or path.stem.startswith(archive_stem + "_"):
+                continue
+        files.append(path)
+    print(f"[OK] Files available for compression: {len(files)}")
+    return files
+
+
+# ---------------------------------------------------------------------
+# ARCHIVE VERIFICATION
+# ---------------------------------------------------------------------
+
+def verify_archive(
+    files: List[Path],
+    archive_path: Path,
+    source_directory: str,
+) -> bool:
+    """Verify ZIP integrity and compare every supplied file with its archived contents."""
+    source = Path(expand_path(source_directory)).resolve()
+    archive = Path(archive_path)
+    if archive.is_symlink() or not archive.is_file():
+        raise FileNotFoundError(f"Verified archive not found: {archive}")
+    archive = archive.resolve()
+    if not archive.is_relative_to(source):
+        raise ValueError("Archive is outside the source directory.")
+    with zipfile.ZipFile(archive, "r") as zip_file:
+        bad_member = zip_file.testzip()
+        if bad_member is not None:
+            raise zipfile.BadZipFile(f"Archive integrity check failed at: {bad_member}")
+        for path in files:
+            path = Path(path)
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Invalid original file: {path}")
+            path = path.resolve()
+            relative_name = path.relative_to(source).as_posix()
+            if path == archive:
+                raise ValueError("Archive cannot be its own original file.")
+            with path.open("rb") as original, zip_file.open(relative_name) as member:
+                if hashlib.file_digest(original, "sha256").digest() != hashlib.file_digest(member, "sha256").digest():
+                    raise zipfile.BadZipFile(f"Archive verification failed for: {relative_name}")
+    return True
+
+
+# ---------------------------------------------------------------------
+# COMPRESS FILES
+# ---------------------------------------------------------------------
+
+def compress_files(
+    files: List[Path],
+    source_directory: str,
+    archive_name: str,
+) -> Path:
+    """Create and verify a ZIP archive without deleting originals."""
+    source = Path(expand_path(source_directory)).resolve()
+    archive_name = archive_name.strip()
+    if archive_name.lower().endswith(".zip"):
+        archive_name = archive_name[:-4]
+    if not archive_name or archive_name in {".", ".."} or "/" in archive_name or "\\" in archive_name:
+        raise ValueError("Archive name must be a filename, not a path.")
+    if not files:
+        raise ValueError("No files were supplied for compression.")
+    paths = []
+    for path in files:
+        path = Path(path)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Invalid file for compression: {path}")
+        path = path.resolve()
+        path.relative_to(source)
+        paths.append(path)
+    archive = source / f"{archive_name}.zip"
+    if archive.exists() or archive.is_symlink():
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        archive = source / f"{archive_name}_{timestamp}.zip"
+    with archive.open("xb") as handle:
+        try:
+            with zipfile.ZipFile(handle, "w", compression=zipfile.ZIP_DEFLATED) as zip_file:
+                for path in paths:
+                    zip_file.write(path, arcname=path.relative_to(source))
+            handle.flush()
+            verify_archive(paths, archive, str(source))
+        except Exception:
+            handle.close()
+            archive.unlink()
+            raise
+    print(f"[OK] Archive created and verified: {archive}")
+    print(f"[OK] Total files archived: {len(paths)}")
+    return archive
+
+
+# ---------------------------------------------------------------------
+# CLEANUP ARCHIVED FILES
+# ---------------------------------------------------------------------
+
+def cleanup_archived_files(
+    files: List[Path],
+    archive_path: Path,
+    source_directory: str,
+) -> List[Path]:
+    """Delete original files only after verifying their archived contents."""
+    source = Path(expand_path(source_directory)).resolve()
+    verify_archive(files, archive_path, str(source))
+    cleaned = []
+    for path in files:
+        path = Path(path)
+        if path.is_symlink():
+            raise ValueError(f"Original file became a symlink: {path}")
+        path = path.resolve()
+        path.relative_to(source)
+        path.unlink()
+        cleaned.append(path)
+        print(f"[OK] Cleaned up archived file: {path}", flush=True)
+    directories = sorted({path.parent for path in cleaned}, key=lambda item: len(item.parts), reverse=True)
+    for directory in directories:
+        current = directory
+        while current != source:
+            try:
+                current.rmdir()
+            except OSError:
+                break
+            current = current.parent
+    print(f"[OK] Total original files cleaned up: {len(cleaned)}")
+    return cleaned

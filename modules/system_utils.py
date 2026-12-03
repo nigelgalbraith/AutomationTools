@@ -185,3 +185,29 @@ def ensure_directory(directory: str) -> str:
         raise RuntimeError(f"Directory is not writable: {path}")
     print(f"[OK] Directory available: {path}")
     return str(path)
+
+# ---------------------------------------------------------------------
+# VALIDATE DIRECTORY PATHS
+# ---------------------------------------------------------------------
+
+def validate_directory_paths(
+    source_directory: str,
+    destination_directory: str,
+    allow_source_inside_destination: bool = False,
+) -> bool:
+    """Validate source and destination directories."""
+    source = Path(expand_path(source_directory)).resolve()
+    destination = Path(expand_path(destination_directory)).resolve()
+    if not source.is_dir():
+        raise NotADirectoryError(source)
+    if destination == source or destination.is_relative_to(source):
+        raise ValueError(
+            "Destination must be outside the source directory."
+        )
+    if not allow_source_inside_destination and source.is_relative_to(destination):
+        raise ValueError(
+            "Source must be outside the destination directory."
+        )
+    if destination.exists() and not destination.is_dir():
+        raise NotADirectoryError(destination)
+    return True
